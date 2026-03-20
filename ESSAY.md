@@ -28,7 +28,7 @@ So, I'm going to name some task categories, then guess where AI capabilities are
 
 This obviously doesn't give us anything objective -- and it doesn't help at all with thinking past the next few years -- but that's okay, it is a tool to help think through whether or not we expect algorithmic AI progress to speed up or slow down in the near future.
 
-A little javascript tool to plug in your own estimates is available [here](https://hunterjaypperson.github.io/ai-s-curve-visualisation/).
+A little javascript tool to plug in your own estimates is available [here](https://hunterjayperson.github.io/ai-s-curve-visualisation/).
 
 ---
 
