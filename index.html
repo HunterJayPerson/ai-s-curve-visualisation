@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Recursive Self-Improvement S-Curve Estimator</title>
+<style>
+  :root {
+    --color-2024: #3B82F6;
+    --color-2025: #F59E0B;
+    --color-2026: #10B981;
+    --color-sw: #6366F1;
+    --color-hw: #8B5CF6;
+    --color-data: #14B8A6;
+    --color-concept: #F97316;
+    --bg: #F9FAFB;
+    --card-bg: #FFFFFF;
+    --text: #1F2937;
+    --text-muted: #6B7280;
+    --border: #E5E7EB;
+    --curve-stroke: #CBD5E1;
+    --curve-fill: #F1F5F9;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: 24px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  h1 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .subtitle {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    margin-bottom: 24px;
+    max-width: 700px;
+  }
+
+  .legend {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .legend-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid white;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.1);
+  }
+
+  .reset-btn {
+    margin-left: auto;
+    background: none;
+    border: 1px solid var(--border);
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    transition: all 0.15s;
+  }
+  .reset-btn:hover { border-color: var(--text-muted); color: var(--text); }
+
+  .layout {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .categories-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .group-header {
+    font-size: 1.05rem;
+    font-weight: 700;
+    padding: 8px 0 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .group-header .accent {
+    width: 4px;
+    height: 20px;
+    border-radius: 2px;
+  }
+
+  .card {
+    background: var(--card-bg);
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+    border-left: 4px solid var(--border);
+    padding: 16px;
+    transition: box-shadow 0.15s;
+  }
+  .card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 8px;
+    gap: 12px;
+  }
+
+  .card-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .card-desc {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+
+  .weight-control {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .weight-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-right: 4px;
+  }
+
+  .weight-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+    transition: all 0.15s;
+  }
+
+  .weight-dot.active {
+    background: var(--border);
+  }
+
+  .weight-dot:hover {
+    border-color: var(--text-muted);
+  }
+
+  .svg-container {
+    width: 100%;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .svg-container svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    touch-action: none;
+  }
+
+  .curve-path {
+    fill: none;
+    stroke: var(--curve-stroke);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+  }
+
+  .curve-area {
+    fill: var(--curve-fill);
+    opacity: 0.5;
+  }
+
+  .year-dot {
+    cursor: grab;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.2));
+    transition: r 0.1s;
+  }
+  .year-dot:hover { r: 11; }
+  .year-dot.dragging { cursor: grabbing; r: 12; }
+
+  .year-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-anchor: middle;
+    pointer-events: none;
+    fill: var(--text);
+  }
+
+  .pct-label {
+    display: none;
+  }
+
+  .axis-label {
+    font-size: 10px;
+    fill: var(--text-muted);
+  }
+
+  .aggregate-card {
+    background: var(--card-bg);
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    border: 2px solid var(--border);
+    padding: 24px;
+    max-width: 100%;
+  }
+
+  .aggregate-card .svg-container svg {
+    max-height: 280px;
+  }
+
+  .aggregate-title {
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .aggregate-desc {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+  }
+
+  .aggregate-values {
+    display: none;
+  }
+
+  .aggregate-dot {
+    pointer-events: none;
+    filter: drop-shadow(0 1px 3px rgba(0,0,0,0.25));
+  }
+
+  .ghost-path {
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    opacity: 0.5;
+    transition: opacity 0.2s;
+  }
+
+  .ghost-area {
+    opacity: 0.08;
+    transition: opacity 0.2s;
+  }
+
+  .ghost-group.hidden .ghost-path { opacity: 0; }
+  .ghost-group.hidden .ghost-area { opacity: 0; }
+
+  .agg-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  .agg-toggle {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--text);
+    transition: all 0.15s;
+  }
+
+  .agg-toggle .swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+  }
+
+  .agg-toggle.active {
+    border-color: currentColor;
+  }
+
+  .agg-toggle.inactive {
+    opacity: 0.4;
+  }
+
+  .agg-toggle:hover {
+    opacity: 1;
+  }
+
+  .categories-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .group-header { grid-column: 1 / -1; }
+
+  @media (max-width: 700px) {
+    body { padding: 16px; }
+    .categories-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+
+<h1>Recursive Self-Improvement S-Curve Estimator</h1>
+<p class="subtitle">Drag the dots to estimate AI capability at the end of each year. Adjust importance to reflect each category's weight in the aggregate. The aggregate curve updates live.</p>
+<p class="subtitle">For clarity, the x-axis is the AI capability within that category ("How good is the model at doing X?"), and the y-axis is the improvement in AI capability that you expect to result from having the AI model help with training. The axes do not have scales, because the useful thing to get from this exercise is whether we are nearing or past the peak rate of change within each category, but it might be helpful to think of the axes as being log-log scaled.</p>
+
+<div class="legend">
+  <div class="legend-item">
+    <div class="legend-dot" style="background: var(--color-2024)"></div>
+    EOY 2024
+  </div>
+  <div class="legend-item">
+    <div class="legend-dot" style="background: var(--color-2025)"></div>
+    EOY 2025
+  </div>
+  <div class="legend-item">
+    <div class="legend-dot" style="background: var(--color-2026)"></div>
+    EOY 2026
+  </div>
+  <button class="reset-btn" onclick="resetDefaults()">Reset to defaults</button>
+</div>
+
+<div class="layout">
+  <div class="categories-col">
+    <div class="categories-grid" id="categories-grid"></div>
+  </div>
+  <div class="aggregate-card" id="aggregate-card">
+    <div class="aggregate-title">Aggregate</div>
+    <div class="aggregate-desc">Weighted average of uplift across all categories</div>
+    <div class="svg-container" id="aggregate-svg-container"></div>
+    <div class="agg-toggles" id="agg-toggles"></div>
+    <div class="aggregate-values" id="aggregate-values"></div>
+  </div>
+</div>
+
+<script>
+// ── Weight scaling (4x per step: 1, 4, 16, 64, 256) ──
+function effectiveWeight(w) {
+  return Math.pow(4, w - 1);
+}
+
+// ── Sigmoid math ──
+const K = 8;
+function sigmoid(x) {
+  return 1 / (1 + Math.exp(-K * (x - 0.5)));
+}
+function inverseSigmoid(y) {
+  const c = Math.max(0.001, Math.min(0.999, y));
+  return 0.5 - Math.log(1 / c - 1) / K;
+}
+
+// ── SVG layout constants ──
+const SVG_W = 400;
+const SVG_H = 180;
+const PAD_L = 10;
+const PAD_R = 10;
+const PAD_T = 28;
+const PAD_B = 20;
+const CURVE_X0 = PAD_L;
+const CURVE_X1 = SVG_W - PAD_R;
+const CURVE_Y0 = PAD_T;       // top = high y
+const CURVE_Y1 = SVG_H - PAD_B; // bottom = low y
+
+function normToSVG(nx, ny) {
+  return {
+    x: CURVE_X0 + nx * (CURVE_X1 - CURVE_X0),
+    y: CURVE_Y1 - ny * (CURVE_Y1 - CURVE_Y0)
+  };
+}
+function svgXToNorm(sx) {
+  return (sx - CURVE_X0) / (CURVE_X1 - CURVE_X0);
+}
+
+// ── Category data ──
+const YEAR_COLORS = { 2024: '#3B82F6', 2025: '#F59E0B', 2026: '#10B981' };
+const GROUP_COLORS = {
+  'Software Engineering': '#6366F1',
+  'Hardware Engineering': '#8B5CF6',
+  'Data': '#14B8A6',
+  'Conceptual': '#F97316'
+};
+
+const DEFAULT_CATEGORIES = [
+  { id: 'bug-fixes', name: 'Bug Fixes', group: 'Software Engineering',
+    desc: 'Reading training-related code and fixing unintentional mistakes.',
+    weight: 1, dots: { 2024: 0.45, 2025: 0.67, 2026: 0.77 } },
+  { id: 'supporting-structures', name: 'Supporting Structures', group: 'Software Engineering',
+    desc: 'Visualisation tools, dashboards, data exploration utilities.',
+    weight: 1, dots: { 2024: 0.30, 2025: 0.58, 2026: 0.72 } },
+  { id: 'automated-experiments', name: 'Automated Experiments', group: 'Software Engineering',
+    desc: 'Writing and running ML experiments end-to-end from a spec.',
+    weight: 3, dots: { 2024: 0.13, 2025: 0.39, 2026: 0.58 } },
+  { id: 'closed-loop-opt', name: 'Closed Loop Optimisation', group: 'Software Engineering',
+    desc: 'Kernel/compiler optimisations, hyperparameter search, easy-to-verify tasks.',
+    weight: 2, dots: { 2024: 0.39, 2025: 0.48, 2026: 0.55 } },
+  { id: 'chip-design', name: 'Chip Design', group: 'Hardware Engineering',
+    desc: 'Floorplanning, architecture design, and other chip design tasks.',
+    weight: 5, dots: { 2024: 0.23, 2025: 0.28, 2026: 0.33 } },
+  { id: 'supercomputer-layout', name: 'Supercomputer Layout', group: 'Hardware Engineering',
+    desc: 'Site layout, networking, power distribution, cooling, scheduling.',
+    weight: 3, dots: { 2024: 0.13, 2025: 0.20, 2026: 0.28 } },
+  { id: 'data-cleaning', name: 'Data Cleaning & Ordering', group: 'Data',
+    desc: 'Improving quality, structure, and ordering of existing training data.',
+    weight: 3, dots: { 2024: 0.50, 2025: 0.61, 2026: 0.72 } },
+  { id: 'synthetic-data', name: 'Synthetic Data', group: 'Data',
+    desc: 'Generating and assessing new data to train on.',
+    weight: 4, dots: { 2024: 0.33, 2025: 0.39, 2026: 0.48 } },
+  { id: 'surfacing-ideas', name: 'Surfacing Existing Ideas', group: 'Conceptual',
+    desc: 'Literature review, finding relevant prior work, idea synthesis.',
+    weight: 2, dots: { 2024: 0.28, 2025: 0.36, 2026: 0.55 } },
+  { id: 'qualitative-research', name: 'Qualitative Research', group: 'Conceptual',
+    desc: 'Generating genuinely novel, original research ideas.',
+    weight: 5, dots: { 2024: 0.01, 2025: 0.10, 2026: 0.27 } },
+];
+
+let categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+
+// ── SVG helpers ──
+function svgEl(tag, attrs) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+  return el;
+}
+
+function sigmoidPath() {
+  const pts = [];
+  for (let i = 0; i <= 100; i++) {
+    const nx = i / 100;
+    const ny = sigmoid(nx);
+    const { x, y } = normToSVG(nx, ny);
+    pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+  }
+  return 'M ' + pts.join(' L ');
+}
+
+function sigmoidAreaPath() {
+  const pts = [];
+  for (let i = 0; i <= 100; i++) {
+    const nx = i / 100;
+    const ny = sigmoid(nx);
+    const { x, y } = normToSVG(nx, ny);
+    pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+  }
+  const bottomRight = `${CURVE_X1},${CURVE_Y1}`;
+  const bottomLeft = `${CURVE_X0},${CURVE_Y1}`;
+  return 'M ' + pts.join(' L ') + ` L ${bottomRight} L ${bottomLeft} Z`;
+}
+
+function createCurveSVG(cat, isDraggable) {
+  const svg = svgEl('svg', {
+    viewBox: `0 0 ${SVG_W} ${SVG_H}`,
+    preserveAspectRatio: 'xMidYMid meet'
+  });
+
+  // area fill
+  const area = svgEl('path', { d: sigmoidAreaPath(), class: 'curve-area' });
+  svg.appendChild(area);
+
+  // curve line
+  const path = svgEl('path', { d: sigmoidPath(), class: 'curve-path' });
+  svg.appendChild(path);
+
+  // axis labels
+  const axLabelL = svgEl('text', {
+    x: CURVE_X0 + 2, y: CURVE_Y1 + 14,
+    class: 'axis-label', 'text-anchor': 'start'
+  });
+  axLabelL.textContent = 'Low capability';
+  svg.appendChild(axLabelL);
+
+  const axLabelR = svgEl('text', {
+    x: CURVE_X1 - 2, y: CURVE_Y1 + 14,
+    class: 'axis-label', 'text-anchor': 'end'
+  });
+  axLabelR.textContent = 'High capability';
+  svg.appendChild(axLabelR);
+
+  // dots and labels for each year
+  const dotEls = {};
+  const labelEls = {};
+  const pctEls = {};
+
+  for (const year of [2024, 2025, 2026]) {
+    const nx = cat.dots[year];
+    const ny = sigmoid(nx);
+    const { x, y } = normToSVG(nx, ny);
+    const color = YEAR_COLORS[year];
+
+    const dot = svgEl('circle', {
+      cx: x, cy: y, r: 9,
+      fill: color, stroke: 'white', 'stroke-width': 2.5,
+      class: isDraggable ? 'year-dot' : 'aggregate-dot',
+      'data-year': year
+    });
+    svg.appendChild(dot);
+    dotEls[year] = dot;
+
+    const label = svgEl('text', {
+      x: x, y: y - 16,
+      class: 'year-label'
+    });
+    label.textContent = year;
+    svg.appendChild(label);
+    labelEls[year] = label;
+
+    const pct = svgEl('text', {
+      x: x, y: y + 22,
+      class: 'pct-label'
+    });
+    pct.textContent = Math.round(ny * 100) + '%';
+    svg.appendChild(pct);
+    pctEls[year] = pct;
+  }
+
+  return { svg, dotEls, labelEls, pctEls };
+}
+
+// ── Card creation ──
+function createCategoryCard(cat) {
+  const groupColor = GROUP_COLORS[cat.group];
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.style.borderLeftColor = groupColor;
+
+  const header = document.createElement('div');
+  header.className = 'card-header';
+
+  const titleDiv = document.createElement('div');
+  const title = document.createElement('div');
+  title.className = 'card-title';
+  title.textContent = cat.name;
+  titleDiv.appendChild(title);
+
+  const desc = document.createElement('div');
+  desc.className = 'card-desc';
+  desc.textContent = cat.desc;
+  titleDiv.appendChild(desc);
+  header.appendChild(titleDiv);
+
+  // weight control
+  const wc = document.createElement('div');
+  wc.className = 'weight-control';
+  const wLabel = document.createElement('span');
+  wLabel.className = 'weight-label';
+  wLabel.textContent = 'Importance';
+  wc.appendChild(wLabel);
+
+  const wDots = [];
+  for (let i = 1; i <= 5; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'weight-dot' + (i <= cat.weight ? ' active' : '');
+    btn.style.borderColor = groupColor;
+    if (i <= cat.weight) btn.style.background = groupColor;
+    btn.addEventListener('click', () => {
+      cat.weight = i;
+      wDots.forEach((d, idx) => {
+        const active = idx < i;
+        d.className = 'weight-dot' + (active ? ' active' : '');
+        d.style.background = active ? groupColor : 'transparent';
+      });
+      updateAggregate();
+    });
+    wc.appendChild(btn);
+    wDots.push(btn);
+  }
+  header.appendChild(wc);
+  card.appendChild(header);
+
+  // SVG
+  const { svg, dotEls, labelEls, pctEls } = createCurveSVG(cat, true);
+  const container = document.createElement('div');
+  container.className = 'svg-container';
+  container.appendChild(svg);
+  card.appendChild(container);
+
+  // Setup drag
+  setupDrag(svg, cat, dotEls, labelEls, pctEls);
+
+  return card;
+}
+
+// ── Drag system ──
+function setupDrag(svg, cat, dotEls, labelEls, pctEls) {
+  let dragging = null;
+
+  function getPos(e) {
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    return pt.matrixTransform(svg.getScreenCTM().inverse());
+  }
+
+  for (const year of [2024, 2025, 2026]) {
+    const dot = dotEls[year];
+
+    dot.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      dot.setPointerCapture(e.pointerId);
+      dot.classList.add('dragging');
+      dragging = { year, pointerId: e.pointerId };
+    });
+
+    dot.addEventListener('pointermove', (e) => {
+      if (!dragging || dragging.year !== year) return;
+      const svgPt = getPos(e);
+      let nx = svgXToNorm(svgPt.x);
+      nx = Math.max(0.02, Math.min(0.98, nx));
+
+      // enforce ordering
+      if (year === 2024) nx = Math.min(nx, cat.dots[2025] - 0.01);
+      if (year === 2025) {
+        nx = Math.max(nx, cat.dots[2024] + 0.01);
+        nx = Math.min(nx, cat.dots[2026] - 0.01);
+      }
+      if (year === 2026) nx = Math.max(nx, cat.dots[2025] + 0.01);
+
+      cat.dots[year] = nx;
+      const ny = sigmoid(nx);
+      const { x, y } = normToSVG(nx, ny);
+
+      dot.setAttribute('cx', x);
+      dot.setAttribute('cy', y);
+      labelEls[year].setAttribute('x', x);
+      labelEls[year].setAttribute('y', y - 16);
+      pctEls[year].setAttribute('x', x);
+      pctEls[year].setAttribute('y', y + 22);
+      pctEls[year].textContent = Math.round(ny * 100) + '%';
+
+      updateAggregate();
+    });
+
+    dot.addEventListener('pointerup', (e) => {
+      dot.classList.remove('dragging');
+      dragging = null;
+    });
+
+    dot.addEventListener('lostpointercapture', () => {
+      dot.classList.remove('dragging');
+      dragging = null;
+    });
+  }
+}
+
+// ── Aggregate ──
+let aggSvg = null;
+let aggDotEls = {};
+let aggLabelEls = {};
+let aggPctEls = {};
+let ghostGroups = {};  // catId -> SVG <g> element
+let ghostVisible = {}; // catId -> boolean
+
+// Piecewise linear mapping: maps category x-positions to aggregate x-positions
+function makeWarpFn(catDots, aggXPositions) {
+  const controlsFrom = [0, catDots[2024], catDots[2025], catDots[2026], 1];
+  const controlsTo   = [0, aggXPositions[2024], aggXPositions[2025], aggXPositions[2026], 1];
+  return function(x) {
+    for (let i = 0; i < controlsFrom.length - 1; i++) {
+      if (x <= controlsFrom[i + 1] || i === controlsFrom.length - 2) {
+        const segFrom = controlsFrom[i], segTo = controlsFrom[i + 1];
+        const outFrom = controlsTo[i], outTo = controlsTo[i + 1];
+        const range = segTo - segFrom;
+        if (range < 0.0001) return outFrom;
+        const t = (x - segFrom) / range;
+        return outFrom + t * (outTo - outFrom);
+      }
+    }
+    return x;
+  };
+}
+
+function computeAggXPositions() {
+  const result = {};
+  for (const year of [2024, 2025, 2026]) {
+    let wSum = 0, wTotal = 0;
+    for (const cat of categories) {
+      const ew = effectiveWeight(cat.weight);
+      wSum += sigmoid(cat.dots[year]) * ew;
+      wTotal += ew;
+    }
+    const aggY = wSum / wTotal;
+    result[year] = inverseSigmoid(aggY);
+  }
+  return result;
+}
+
+function buildGhostPath(cat, aggXPositions) {
+  const warp = makeWarpFn(cat.dots, aggXPositions);
+  const pts = [];
+  for (let i = 0; i <= 100; i++) {
+    const origX = i / 100;
+    const warpedX = warp(origX);
+    const ny = sigmoid(origX);
+    const { x, y } = normToSVG(warpedX, ny);
+    pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+  }
+  return pts;
+}
+
+function initAggregate() {
+  const container = document.getElementById('aggregate-svg-container');
+  const svg = svgEl('svg', {
+    viewBox: `0 0 ${SVG_W} ${SVG_H}`,
+    preserveAspectRatio: 'xMidYMid meet'
+  });
+  aggSvg = svg;
+
+  // area fill for main curve
+  const area = svgEl('path', { d: sigmoidAreaPath(), class: 'curve-area' });
+  svg.appendChild(area);
+
+  // main aggregate sigmoid
+  const path = svgEl('path', { d: sigmoidPath(), class: 'curve-path' });
+  svg.appendChild(path);
+
+  // ghost group container (inserted after main curve, before dots)
+  const ghostContainer = svgEl('g', { id: 'ghost-container' });
+  svg.appendChild(ghostContainer);
+
+  // Create ghost groups for each category
+  for (const cat of categories) {
+    const g = svgEl('g', { class: 'ghost-group hidden', 'data-cat': cat.id });
+    const color = GROUP_COLORS[cat.group];
+    const ghostArea = svgEl('path', { class: 'ghost-area', fill: color });
+    const ghostLine = svgEl('path', { class: 'ghost-path', stroke: color });
+    g.appendChild(ghostArea);
+    g.appendChild(ghostLine);
+    ghostContainer.appendChild(g);
+    ghostGroups[cat.id] = { g, ghostArea, ghostLine };
+    ghostVisible[cat.id] = false;
+  }
+
+  // axis labels
+  const axLabelL = svgEl('text', {
+    x: CURVE_X0 + 2, y: CURVE_Y1 + 14,
+    class: 'axis-label', 'text-anchor': 'start'
+  });
+  axLabelL.textContent = 'Low capability';
+  svg.appendChild(axLabelL);
+  const axLabelR = svgEl('text', {
+    x: CURVE_X1 - 2, y: CURVE_Y1 + 14,
+    class: 'axis-label', 'text-anchor': 'end'
+  });
+  axLabelR.textContent = 'High capability';
+  svg.appendChild(axLabelR);
+
+  // dots for each year (on top of everything)
+  aggDotEls = {};
+  aggLabelEls = {};
+  aggPctEls = {};
+  for (const year of [2024, 2025, 2026]) {
+    const color = YEAR_COLORS[year];
+    const dot = svgEl('circle', {
+      cx: 0, cy: 0, r: 9,
+      fill: color, stroke: 'white', 'stroke-width': 2.5,
+      class: 'aggregate-dot'
+    });
+    svg.appendChild(dot);
+    aggDotEls[year] = dot;
+
+    const label = svgEl('text', { x: 0, y: 0, class: 'year-label' });
+    label.textContent = year;
+    svg.appendChild(label);
+    aggLabelEls[year] = label;
+
+    const pct = svgEl('text', { x: 0, y: 0, class: 'pct-label' });
+    svg.appendChild(pct);
+    aggPctEls[year] = pct;
+  }
+
+  container.appendChild(svg);
+
+  // Build toggle buttons
+  buildToggles();
+  updateAggregate();
+}
+
+function buildToggles() {
+  const container = document.getElementById('agg-toggles');
+  container.innerHTML = '';
+  for (const cat of categories) {
+    const btn = document.createElement('button');
+    const isActive = ghostVisible[cat.id];
+    btn.className = 'agg-toggle ' + (isActive ? 'active' : 'inactive');
+    const swatch = document.createElement('span');
+    swatch.className = 'swatch';
+    swatch.style.background = GROUP_COLORS[cat.group];
+    btn.appendChild(swatch);
+    const text = document.createTextNode(cat.name);
+    btn.appendChild(text);
+    btn.addEventListener('click', () => {
+      ghostVisible[cat.id] = !ghostVisible[cat.id];
+      btn.className = 'agg-toggle ' + (ghostVisible[cat.id] ? 'active' : 'inactive');
+      ghostGroups[cat.id].g.classList.toggle('hidden', !ghostVisible[cat.id]);
+    });
+    container.appendChild(btn);
+  }
+}
+
+function updateAggregate() {
+  const aggXPositions = computeAggXPositions();
+  const totalWeight = categories.reduce((s, c) => s + c.weight, 0);
+
+  // Update ghost curves
+  for (const cat of categories) {
+    const pts = buildGhostPath(cat, aggXPositions);
+    const linePath = 'M ' + pts.join(' L ');
+    const lastPt = pts[pts.length - 1];
+    const firstPt = pts[0];
+    const bottomRight = `${CURVE_X1},${CURVE_Y1}`;
+    const bottomLeft = `${CURVE_X0},${CURVE_Y1}`;
+    const areaPath = 'M ' + pts.join(' L ') + ` L ${bottomRight} L ${bottomLeft} Z`;
+
+    const { ghostArea, ghostLine } = ghostGroups[cat.id];
+    ghostLine.setAttribute('d', linePath);
+    ghostArea.setAttribute('d', areaPath);
+  }
+
+  // Update aggregate dots
+  for (const year of [2024, 2025, 2026]) {
+    const aggX = aggXPositions[year];
+    let wSum = 0, wTotal = 0;
+    for (const cat of categories) {
+      const ew = effectiveWeight(cat.weight);
+      wSum += sigmoid(cat.dots[year]) * ew;
+      wTotal += ew;
+    }
+    const aggY = wSum / wTotal;
+    const { x, y } = normToSVG(aggX, aggY);
+
+    aggDotEls[year].setAttribute('cx', x);
+    aggDotEls[year].setAttribute('cy', y);
+    aggLabelEls[year].setAttribute('x', x);
+    aggLabelEls[year].setAttribute('y', y - 16);
+  }
+}
+
+// ── Reset ──
+function resetDefaults() {
+  categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+  document.getElementById('categories-grid').innerHTML = '';
+  // Rebuild ghost groups for new category references
+  document.getElementById('aggregate-svg-container').innerHTML = '';
+  ghostGroups = {};
+  ghostVisible = {};
+  for (const cat of categories) ghostVisible[cat.id] = false;
+  initAggregate();
+  buildCards();
+}
+
+// ── Build the page ──
+function buildCards() {
+  const grid = document.getElementById('categories-grid');
+  let currentGroup = '';
+
+  for (const cat of categories) {
+    if (cat.group !== currentGroup) {
+      currentGroup = cat.group;
+      const header = document.createElement('div');
+      header.className = 'group-header';
+      const accent = document.createElement('div');
+      accent.className = 'accent';
+      accent.style.background = GROUP_COLORS[cat.group];
+      header.appendChild(accent);
+      const text = document.createElement('span');
+      text.textContent = cat.group;
+      header.appendChild(text);
+      grid.appendChild(header);
+    }
+    grid.appendChild(createCategoryCard(cat));
+  }
+}
+
+// ── Init ──
+buildCards();
+initAggregate();
+</script>
+</body>
+</html>
